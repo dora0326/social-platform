@@ -5,6 +5,7 @@ import com.example.social.dao.UserDao;
 import com.example.social.dto.RegisterRequest;
 import com.example.social.dto.UserResponse;
 import com.example.social.model.User;
+import com.example.social.model.RegisterStatus;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 // 會員功能
 @Service
@@ -32,10 +34,10 @@ public class UserService {
      * @return 新增的會員ID
      */
     public int register(RegisterRequest request) {
-        // 檢查手機號碼是否已註冊
-        if (userDao.findByPhoneNumber(request.phoneNumber()).isPresent()) {
-            throw new AppException(HttpStatus.CONFLICT, "此手機號碼已註冊");
-        }
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        // 檢查手機號碼及 Email 是否已註冊
+        checkRegistration(request.phoneNumber(), email);
 
         // 檢查密碼長度
         if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
@@ -46,9 +48,32 @@ public class UserService {
         String passwordHash = passwordEncoder.encode(request.password());
 
         try {
-            return userDao.register(request.userName(), request.phoneNumber(), request.email(), passwordHash);
+            return userDao.register(request.userName(), request.phoneNumber(), email, passwordHash);
         } catch (DuplicateKeyException e) {
+            checkRegistration(request.phoneNumber(), email);
+            throw new AppException(HttpStatus.CONFLICT, "會員資料已重複");
+        }
+    }
+
+    /**
+     * 檢查會員資料是否重複
+     *
+     * @param phoneNumber 手機號碼
+     * @param email 電子郵件
+     */
+    private void checkRegistration(String phoneNumber, String email) {
+        RegisterStatus status = userDao.checkRegistration(phoneNumber, email);
+
+        if (status.phoneRegistered() && status.emailRegistered()) {
+            throw new AppException(HttpStatus.CONFLICT, "此手機號碼及電子郵件皆已註冊");
+        }
+
+        if (status.phoneRegistered()) {
             throw new AppException(HttpStatus.CONFLICT, "此手機號碼已註冊");
+        }
+
+        if (status.emailRegistered()) {
+            throw new AppException(HttpStatus.CONFLICT, "此電子郵件已註冊");
         }
     }
 
@@ -71,6 +96,6 @@ public class UserService {
      */
     public UserResponse getProfile(String phoneNumber) {
         User user = getCurrentUser(phoneNumber);
-        return new UserResponse(user.userId(), user.userName(), user.phoneNumber(), user.email());
+        return new UserResponse(user.userId(), user.userName(), user.phoneNumber(), user.email(), user.role());
     }
 }

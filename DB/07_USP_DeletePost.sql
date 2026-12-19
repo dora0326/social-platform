@@ -6,48 +6,61 @@ CREATE OR ALTER PROCEDURE dbo.USP_DeletePost
     @UserId INT
 AS
 BEGIN
-    --刪除貼文及其相關留言，使用 Transaction 確保兩張資料表異動的一致性
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @AffectedRows INT = 0;
-
     BEGIN TRY
-
         BEGIN TRANSACTION;
 
-        -- 確認貼文存在，且屬於目前使用者
-        IF EXISTS (
+        -- 確認是否為本人建立的貼文
+        IF NOT EXISTS (
             SELECT 1
             FROM dbo.Posts WITH (UPDLOCK, HOLDLOCK)
             WHERE PostId = @PostId
               AND UserId = @UserId
         )
         BEGIN
-            -- 先刪除貼文下的留言
-            DELETE FROM dbo.Comments
-            WHERE PostId = @PostId;
-
-            -- 再刪除貼文
-            DELETE FROM dbo.Posts
-            WHERE PostId = @PostId
-              AND UserId = @UserId;
-
-            SET @AffectedRows = @@ROWCOUNT;
+            COMMIT TRANSACTION;
+            SELECT 0 AS AffectedRows;
+            RETURN;
         END;
+
+        -- 刪除貼文底下的留言
+        DELETE FROM dbo.Comments
+        WHERE PostId = @PostId;
+
+        -- 刪除貼文
+        DELETE FROM dbo.Posts
+        WHERE PostId = @PostId
+          AND UserId = @UserId;
+
+        -- 新增業務操作紀錄
+        INSERT INTO dbo.BusinessLog (
+            UserId,
+            [Action],
+            TargetType,
+            TargetId,
+            [Description]
+        )
+        VALUES (
+            @UserId,
+            'DELETE_POST',
+            'POST',
+            @PostId,
+            N'刪除貼文及相關留言'
+        );
 
         COMMIT TRANSACTION;
 
-        SELECT @AffectedRows AS AffectedRows;
+        SELECT 1 AS AffectedRows;
 
     END TRY
-    BEGIN CATCH
 
+    BEGIN CATCH
         IF @@TRANCOUNT > 0
             ROLLBACK TRANSACTION;
 
         THROW;
-
     END CATCH;
 END;
 GO

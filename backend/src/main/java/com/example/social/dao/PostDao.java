@@ -1,6 +1,7 @@
 package com.example.social.dao;
 
 import com.example.social.model.Post;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -21,25 +22,29 @@ public class PostDao {
     /**
      * 查詢所有貼文
      *
-     * @return 貼文列表
+     * @return 貼文清單
      */
     public List<Post> findAll() {
-        return jdbcTemplate.query("EXEC dbo.USP_GetPosts",
-            (rs, rowNum) -> new Post(
+        return jdbcTemplate.query("EXEC dbo.USP_GetPosts", (rs, rowNum) -> {
+
+            LocalDateTime updatedAt = rs.getObject("UpdatedAt", LocalDateTime.class);
+
+            return new Post(
                 rs.getInt("PostId"),
                 rs.getInt("UserId"),
                 rs.getString("UserName"),
                 rs.getString("Content"),
                 rs.getString("ImageUrl"),
-                rs.getObject("CreatedAt", LocalDateTime.class).toInstant(ZoneOffset.UTC)
-            )
-        );
+                rs.getObject("CreatedAt", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                updatedAt == null ? null : updatedAt.toInstant(ZoneOffset.UTC)
+            );
+        });
     }
 
     /**
      * 新增貼文
      *
-     * @param userId 發文者ID
+     * @param userId 會員ID
      * @param content 貼文內容
      * @param imageUrl 圖片網址
      * @return 新增的貼文ID
@@ -52,24 +57,23 @@ public class PostDao {
      * 修改貼文
      *
      * @param postId 貼文ID
-     * @param userId 目前登入的會員ID
-     * @param content 修改後的貼文內容
-     * @param imageUrl 修改後的圖片網址
-     * @return 異動筆數
+     * @param userId 會員ID
+     * @param content 貼文內容
+     * @param imageUrl 圖片網址
+     * @return 影響筆數
      */
     public int update(int postId, int userId, String content, String imageUrl) {
         return jdbcTemplate.queryForObject("EXEC dbo.USP_UpdatePost ?, ?, ?, ?", Integer.class, postId, userId, content, imageUrl);
     }
 
     /**
-     * 刪除貼文及相關留言
+     * 刪除貼文
      *
      * @param postId 貼文ID
-     * @param userId 目前登入的會員ID
-     * @return 刪除的貼文筆數
+     * @param userId 會員ID
+     * @return 影響筆數
      */
     public int delete(int postId, int userId) {
-        // 由SP透過Transaction處理刪除
         return jdbcTemplate.queryForObject("EXEC dbo.USP_DeletePost ?, ?", Integer.class, postId, userId);
     }
 }
