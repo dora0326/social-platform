@@ -23,3 +23,10 @@ application-local.properties
 
 # Logs
 *.log
+
+# 系統安裝包
+/release/
+
+# 系統日誌
+logs/
+*.log
