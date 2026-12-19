@@ -1,0 +1,25 @@
+# Java / Gradle
+.gradle/
+build/
+bin/
+
+# Eclipse / VS Code
+.metadata/
+.settings/
+.project
+.classpath
+.vscode/
+*.launch
+
+# Vue / Node.js
+node_modules/
+dist/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+application-local.properties
+
+# Logs
+*.log
