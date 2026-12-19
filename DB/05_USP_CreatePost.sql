@@ -7,19 +7,56 @@ CREATE OR ALTER PROCEDURE dbo.USP_CreatePost
     @ImageUrl NVARCHAR(500) = NULL
 AS
 BEGIN
-    --新增貼文，並回傳新建立的 PostId
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
-    INSERT INTO dbo.Posts (
-        UserId,
-        Content,
-        ImageUrl
-    )
-    OUTPUT INSERTED.PostId
-    VALUES (
-        @UserId,
-        @Content,
-        @ImageUrl
-    );
+    DECLARE @NewPostId INT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- 新增貼文
+        INSERT INTO dbo.Posts (
+            UserId,
+            Content,
+            ImageUrl
+        )
+        VALUES (
+            @UserId,
+            @Content,
+            @ImageUrl
+        );
+
+        -- 取得新建立的貼文ID
+        SET @NewPostId = CONVERT(INT, SCOPE_IDENTITY());
+
+        -- 新增業務操作紀錄
+        INSERT INTO dbo.BusinessLog (
+            UserId,
+            [Action],
+            TargetType,
+            TargetId,
+            [Description]
+        )
+        VALUES (
+            @UserId,
+            'CREATE_POST',
+            'POST',
+            @NewPostId,
+            N'新增貼文'
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT @NewPostId AS PostId;
+
+    END TRY
+
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+
+        THROW;
+    END CATCH;
 END;
 GO

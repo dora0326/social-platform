@@ -22,24 +22,25 @@ function Read-Password($message) {
 
 # 建立資料庫連線
 function Open-Database($database, [switch]$UseAppLogin) {
+
     $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
 
-    $builder.DataSource = "tcp:localhost,1433"
-    $builder.InitialCatalog = $database
-    $builder.Encrypt = $true
-    $builder.TrustServerCertificate = $true
-    $builder.ConnectTimeout = 10
+    $builder["Data Source"] = "tcp:localhost,1433"
+    $builder["Initial Catalog"] = $database
+    $builder["Encrypt"] = $true
+    $builder["TrustServerCertificate"] = $true
+    $builder["Connect Timeout"] = 10
 
     if ($UseAppLogin) {
-        $builder.IntegratedSecurity = $false
-        $builder.UserID = "social_app"
-        $builder.Password = $dbPassword
+        $builder["Integrated Security"] = $false
+        $builder["User ID"] = "social_app"
+        $builder["Password"] = $dbPassword
     } else {
-        $builder.IntegratedSecurity = $true
+        $builder["Integrated Security"] = $true
     }
 
     $connection = New-Object System.Data.SqlClient.SqlConnection
-    $connection.ConnectionString = $builder.ConnectionString
+    $connection.ConnectionString = $builder.get_ConnectionString()
     $connection.Open()
 
     return $connection
@@ -74,6 +75,7 @@ function Invoke-DatabaseSql {
         }
 
         $null = $command.ExecuteNonQuery()
+
     } finally {
         $command.Dispose()
     }
@@ -115,11 +117,17 @@ try {
 
     # 首次安裝時建立資料庫
     if (-not $StartOnly) {
+
         Write-Host "開始建立資料庫..."
+
+        if (-not (Test-Path $dbDir)) {
+            throw "找不到DB資料夾"
+        }
 
         $master = Open-Database "master"
 
         try {
+            # 檢查SQL Server驗證模式
             $windowsOnly = Invoke-DatabaseSql `
                 -Connection $master `
                 -Sql "SELECT SERVERPROPERTY('IsIntegratedSecurityOnly')" `
@@ -129,11 +137,53 @@ try {
                 throw "SQL Server尚未啟用混合驗證模式"
             }
 
-            # 建立資料庫
+            # 建立資料庫，使用獨立的實體檔案名稱
             Invoke-DatabaseSql -Connection $master -Sql @'
 IF DB_ID(N'SocialDB') IS NULL
 BEGIN
-    EXEC(N'CREATE DATABASE [SocialDB]');
+    DECLARE @dataPath NVARCHAR(4000);
+    DECLARE @logPath NVARCHAR(4000);
+    DECLARE @fileId VARCHAR(32);
+    DECLARE @dataFile NVARCHAR(4000);
+    DECLARE @logFile NVARCHAR(4000);
+    DECLARE @sql NVARCHAR(MAX);
+    DECLARE @quote NCHAR(1) = NCHAR(39);
+
+    -- 取得SQL Server預設檔案路徑
+    SET @dataPath = CONVERT(NVARCHAR(4000), SERVERPROPERTY('InstanceDefaultDataPath'));
+    SET @logPath = CONVERT(NVARCHAR(4000), SERVERPROPERTY('InstanceDefaultLogPath'));
+
+    IF @dataPath IS NULL OR @logPath IS NULL
+    BEGIN
+        THROW 50001, N'無法取得SQL Server預設檔案路徑', 1;
+    END;
+
+    IF RIGHT(@dataPath, 1) <> N'\'
+        SET @dataPath = @dataPath + N'\';
+
+    IF RIGHT(@logPath, 1) <> N'\'
+        SET @logPath = @logPath + N'\';
+
+    -- 產生不重複的實體檔案名稱
+    SET @fileId = REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', '');
+
+    SET @dataFile = @dataPath + N'SocialDB_' + @fileId + N'.mdf';
+    SET @logFile = @logPath + N'SocialDB_' + @fileId + N'_log.ldf';
+
+    -- 建立資料庫
+    SET @sql = N'CREATE DATABASE [SocialDB]
+        ON PRIMARY (
+            NAME = N''SocialDB_Data'',
+            FILENAME = N' + @quote
+                + REPLACE(@dataFile, @quote, @quote + @quote) + @quote
+        + N')
+        LOG ON (
+            NAME = N''SocialDB_Log'',
+            FILENAME = N' + @quote
+                + REPLACE(@logFile, @quote, @quote + @quote) + @quote
+        + N');';
+
+    EXEC(@sql);
 END;
 '@
 
@@ -175,15 +225,23 @@ END;
                 } |
                 Sort-Object Name
 
+            if (-not ($sqlFiles | Where-Object { $_.Name -eq "01_CreateTables.sql" })) {
+                throw "找不到資料表建立腳本"
+            }
+
             foreach ($file in $sqlFiles) {
+
                 Write-Host "執行 $($file.Name)"
 
                 $content = Get-Content $file.FullName -Raw -Encoding UTF8
                 $batches = $content -split '(?im)^\s*GO\s*$'
 
                 foreach ($batch in $batches) {
+
                     if (-not [string]::IsNullOrWhiteSpace($batch)) {
-                        Invoke-DatabaseSql -Connection $database -Sql $batch
+                        Invoke-DatabaseSql `
+                            -Connection $database `
+                            -Sql $batch
                     }
                 }
             }
@@ -215,6 +273,7 @@ GRANT EXECUTE ON SCHEMA::dbo TO [social_app];
                 -Scalar
 
             if ($adminCount -eq 0) {
+
                 Write-Host "請設定系統管理員"
 
                 $env:APP_ADMIN_PHONE = Read-Host "管理員手機號碼"
@@ -233,6 +292,7 @@ GRANT EXECUTE ON SCHEMA::dbo TO [social_app];
                 }
 
                 $env:APP_ADMIN_PASSWORD = $adminPassword
+
             } else {
                 Write-Host "系統管理員已存在，保留原有帳號"
             }
@@ -268,6 +328,7 @@ GRANT EXECUTE ON SCHEMA::dbo TO [social_app];
             -WorkingDirectory $nginxDir
 
         $nginxStarted = $true
+
     } finally {
         Pop-Location
     }
@@ -287,6 +348,7 @@ GRANT EXECUTE ON SCHEMA::dbo TO [social_app];
 
     # 停止Nginx
     if ($nginxStarted) {
+
         Push-Location $nginxDir
 
         try {

@@ -200,7 +200,14 @@ Set-Content "$packageDir\README.txt" $readme -Encoding UTF8
 # 產生ZIP安裝包
 Write-Host "正在產生安裝包..."
 
-Compress-Archive -Path $packageDir -DestinationPath $zipFile
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $packageDir,
+    $zipFile,
+    [System.IO.Compression.CompressionLevel]::Optimal,
+    $true
+)
 
 Write-Host "============================="
 Write-Host "打包完成"

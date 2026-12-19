@@ -7,9 +7,10 @@ CREATE OR ALTER PROCEDURE dbo.USP_InitializeAdmin
     @PasswordHash VARCHAR(255)
 AS
 BEGIN
-    --建立管理員
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+
+    DECLARE @NewAdminId INT;
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -36,7 +37,7 @@ BEGIN
             RETURN;
         END;
 
-        -- 檢查手機號碼及 Email 是否重複
+        -- 檢查手機號碼及Email是否重複
         IF EXISTS (
             SELECT 1
             FROM dbo.Users
@@ -63,6 +64,25 @@ BEGIN
             LOWER(LTRIM(RTRIM(@Email))),
             @PasswordHash,
             'ADMIN'
+        );
+
+        -- 取得新建立的管理員ID
+        SET @NewAdminId = CONVERT(INT, SCOPE_IDENTITY());
+
+        -- 新增系統初始化紀錄
+        INSERT INTO dbo.BusinessLog (
+            UserId,
+            [Action],
+            TargetType,
+            TargetId,
+            [Description]
+        )
+        VALUES (
+            0,
+            'INITIALIZE_ADMIN',
+            'USER',
+            @NewAdminId,
+            N'安裝程式初始化系統管理員'
         );
 
         COMMIT TRANSACTION;
