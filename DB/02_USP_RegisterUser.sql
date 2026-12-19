@@ -8,21 +8,23 @@ CREATE OR ALTER PROCEDURE dbo.USP_RegisterUser
     @PasswordHash VARCHAR(255)
 AS
 BEGIN
-    -- 新增會員，回傳建立的UserId
     SET NOCOUNT ON;
 
+    -- 新增一般會員
     INSERT INTO dbo.Users (
         UserName,
         PhoneNumber,
         Email,
-        PasswordHash
+        PasswordHash,
+        [Role]
     )
     OUTPUT INSERTED.UserId
     VALUES (
         @UserName,
         @PhoneNumber,
-        @Email,
-        @PasswordHash
+        LOWER(LTRIM(RTRIM(@Email))),
+        @PasswordHash,
+        'USER'
     );
 END;
 GO

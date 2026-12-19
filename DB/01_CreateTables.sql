@@ -23,15 +23,6 @@ BEGIN TRY
         );
     END;
 
-    -- 會員_既有資料表新增角色
-    IF COL_LENGTH('dbo.Users', 'Role') IS NULL
-    BEGIN
-        ALTER TABLE dbo.Users
-        ADD [Role] VARCHAR(10) NOT NULL
-            CONSTRAINT DF_Users_Role DEFAULT ('USER')
-            CONSTRAINT CK_Users_Role CHECK ([Role] IN ('USER', 'ADMIN'));
-    END;
-
     -- 會員_檢查是否有重複的電子郵件
     IF EXISTS (
         SELECT Email
@@ -45,8 +36,7 @@ BEGIN TRY
 
     -- 會員_Email不得重複
     IF NOT EXISTS (
-        SELECT 1
-        FROM sys.indexes
+        SELECT 1 FROM sys.indexes
         WHERE object_id = OBJECT_ID('dbo.Users')
           AND name = 'UX_Users_Email'
     )
@@ -63,20 +53,13 @@ BEGIN TRY
             UserId INT NOT NULL,
             Content NVARCHAR(MAX) NOT NULL,
             ImageUrl NVARCHAR(500) NULL,
-            CreatedAt DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
-            UpdatedAt DATETIME2(3) NULL,
+            createTime DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
+            UpdateTime DATETIME2(3) NULL,
 
             CONSTRAINT FK_Posts_Users
                 FOREIGN KEY (UserId)
                 REFERENCES dbo.Users(UserId)
         );
-    END;
-
-    -- 貼文_既有資料表新增最後修改時間
-    IF COL_LENGTH('dbo.Posts', 'UpdatedAt') IS NULL
-    BEGIN
-        ALTER TABLE dbo.Posts
-        ADD UpdatedAt DATETIME2(3) NULL;
     END;
 
     -- 留言_資料表
@@ -87,7 +70,7 @@ BEGIN TRY
             UserId INT NOT NULL,
             PostId INT NOT NULL,
             Content NVARCHAR(MAX) NOT NULL,
-            CreatedAt DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
+            createTime DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
 
             CONSTRAINT FK_Comments_Users
                 FOREIGN KEY (UserId)
@@ -99,7 +82,7 @@ BEGIN TRY
         );
     END;
 
-    -- 操作紀錄_資料表
+    -- 業務日誌_資料表
     IF OBJECT_ID('dbo.BusinessLog', 'U') IS NULL
     BEGIN
         CREATE TABLE dbo.BusinessLog (
@@ -109,24 +92,7 @@ BEGIN TRY
             TargetType VARCHAR(50) NOT NULL,
             TargetId INT NOT NULL,
             [Description] NVARCHAR(500) NULL,
-            CreatedAt DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME()
-        );
-    END;
-
-    -- 密碼重設_資料表
-    IF OBJECT_ID('dbo.PasswordResetTokens', 'U') IS NULL
-    BEGIN
-        CREATE TABLE dbo.PasswordResetTokens (
-            ResetId BIGINT IDENTITY(1,1) PRIMARY KEY,
-            UserId INT NOT NULL,
-            TokenHash CHAR(64) NOT NULL UNIQUE,
-            ExpiredAt DATETIME2(3) NOT NULL,
-            UsedAt DATETIME2(3) NULL,
-            CreatedAt DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
-
-            CONSTRAINT FK_PasswordResetTokens_Users
-                FOREIGN KEY (UserId)
-                REFERENCES dbo.Users(UserId)
+            createTime DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME()
         );
     END;
 
@@ -163,26 +129,15 @@ BEGIN TRY
         ON dbo.Comments(PostId);
     END;
 
-    -- 操作紀錄_建立操作時間索引
+    -- 業務日誌_建立操作時間索引
     IF NOT EXISTS (
         SELECT 1 FROM sys.indexes
         WHERE object_id = OBJECT_ID('dbo.BusinessLog')
-          AND name = 'IX_BusinessLog_CreatedAt'
+          AND name = 'IX_BusinessLog_createTime'
     )
     BEGIN
-        CREATE INDEX IX_BusinessLog_CreatedAt
-        ON dbo.BusinessLog(CreatedAt DESC);
-    END;
-
-    -- 密碼重設_建立會員ID索引
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.indexes
-        WHERE object_id = OBJECT_ID('dbo.PasswordResetTokens')
-          AND name = 'IX_PasswordResetTokens_UserId'
-    )
-    BEGIN
-        CREATE INDEX IX_PasswordResetTokens_UserId
-        ON dbo.PasswordResetTokens(UserId);
+        CREATE INDEX IX_BusinessLog_createTime
+        ON dbo.BusinessLog(createTime DESC);
     END;
 
     COMMIT TRANSACTION;

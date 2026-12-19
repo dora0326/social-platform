@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
-// 業務操作日誌存取
+// 業務日誌資料存取
 @Repository
 public class BusinessLogDao {
 
@@ -20,10 +20,10 @@ public class BusinessLogDao {
     }
 
     /**
-     * 查詢業務操作日誌
+     * 查詢業務日誌
      *
-     * @param userId 管理員ID
-     * @return 業務操作日誌清單
+     * @param userId 操作者ID
+     * @return 業務日誌清單
      */
     public List<BusinessLog> findAll(int userId) {
         return jdbcTemplate.query("EXEC dbo.USP_GetBusinessLog ?",
@@ -35,7 +35,7 @@ public class BusinessLogDao {
                 rs.getString("TargetType"),
                 rs.getInt("TargetId"),
                 rs.getString("Description"),
-                rs.getObject("CreatedAt", LocalDateTime.class).toInstant(ZoneOffset.UTC)
+                rs.getObject("createTime", LocalDateTime.class).toInstant(ZoneOffset.UTC)
             ),
             userId
         );

@@ -5,15 +5,16 @@ CREATE OR ALTER PROCEDURE dbo.USP_UpdatePost
     @PostId INT,
     @UserId INT,
     @Content NVARCHAR(MAX),
-    @ImageUrl NVARCHAR(500) = NULL
+    @ImageUrl NVARCHAR(500)
 AS
 BEGIN
-    --修改貼文，限制只有貼文擁有者可以修改
     SET NOCOUNT ON;
 
+    -- 修改自己的貼文及最後修改時間
     UPDATE dbo.Posts
     SET Content = @Content,
-        ImageUrl = @ImageUrl
+        ImageUrl = @ImageUrl,
+        UpdateTime = SYSUTCDATETIME()
     WHERE PostId = @PostId
       AND UserId = @UserId;
 

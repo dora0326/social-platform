@@ -27,7 +27,7 @@ public class PostDao {
     public List<Post> findAll() {
         return jdbcTemplate.query("EXEC dbo.USP_GetPosts", (rs, rowNum) -> {
 
-            LocalDateTime updatedAt = rs.getObject("UpdatedAt", LocalDateTime.class);
+            LocalDateTime updateTime = rs.getObject("UpdateTime", LocalDateTime.class);
 
             return new Post(
                 rs.getInt("PostId"),
@@ -35,8 +35,8 @@ public class PostDao {
                 rs.getString("UserName"),
                 rs.getString("Content"),
                 rs.getString("ImageUrl"),
-                rs.getObject("CreatedAt", LocalDateTime.class).toInstant(ZoneOffset.UTC),
-                updatedAt == null ? null : updatedAt.toInstant(ZoneOffset.UTC)
+                rs.getObject("createTime", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                updateTime == null ? null : updateTime.toInstant(ZoneOffset.UTC)
             );
         });
     }

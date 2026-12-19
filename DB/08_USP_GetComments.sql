@@ -14,11 +14,11 @@ BEGIN
         C.UserId,
         U.UserName,
         C.Content,
-        C.CreatedAt
+        C.createTime
     FROM dbo.Comments C
     INNER JOIN dbo.Users U
         ON C.UserId = U.UserId
     WHERE C.PostId = @PostId
-    ORDER BY C.CreatedAt DESC, C.CommentId DESC;
+    ORDER BY C.createTime DESC, C.CommentId DESC;
 END;
 GO

@@ -1,9 +1,9 @@
 package com.example.social.dao;
 
+import com.example.social.model.Comment;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-
-import com.example.social.model.Comment;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -20,10 +20,10 @@ public class CommentDao {
     }
 
     /**
-     * 依貼文ID查詢留言
+     * 查詢貼文留言
      *
      * @param postId 貼文ID
-     * @return 留言列表
+     * @return 留言清單
      */
     public List<Comment> findByPostId(int postId) {
         return jdbcTemplate.query("EXEC dbo.USP_GetComments ?",
@@ -33,7 +33,7 @@ public class CommentDao {
                 rs.getInt("UserId"),
                 rs.getString("UserName"),
                 rs.getString("Content"),
-                rs.getObject("CreatedAt", LocalDateTime.class).toInstant(ZoneOffset.UTC)
+                rs.getObject("createTime", LocalDateTime.class).toInstant(ZoneOffset.UTC)
             ),
             postId
         );
@@ -42,7 +42,7 @@ public class CommentDao {
     /**
      * 新增留言
      *
-     * @param userId 留言者ID
+     * @param userId 會員ID
      * @param postId 貼文ID
      * @param content 留言內容
      * @return 新增的留言ID

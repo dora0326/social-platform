@@ -27,9 +27,9 @@ BEGIN
         L.TargetType,
         L.TargetId,
         L.[Description],
-        L.CreatedAt
+        L.createTime
     FROM dbo.BusinessLog L
     LEFT JOIN dbo.Users U ON L.UserId = U.UserId
-    ORDER BY L.CreatedAt DESC, L.LogId DESC;
+    ORDER BY L.createTime DESC, L.LogId DESC;
 END;
 GO
